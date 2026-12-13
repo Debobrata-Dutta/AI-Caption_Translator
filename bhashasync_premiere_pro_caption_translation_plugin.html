@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BhashaSync — Premiere Pro Caption & Translation Plugin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            display: ['Montserrat', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            pr: {
+              bg: '#161616',
+              panel: '#1E1E1E',
+              surface: '#262626',
+              hover: '#2F2F2F',
+              border: '#363636',
+              blue: '#2D8CEB',
+              blueHover: '#4B9BFF',
+              text: '#E0E0E0',
+              muted: '#8E8E8E',
+              success: '#2ECC71',
+              warn: '#F39C12',
+              danger: '#E74C3C'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Premiere Pro Custom Scrollbars & Micro-Styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1A1A1A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3D3D3D;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555555;
+    }
+    input[type="range"] {
+      accent-color: #2D8CEB;
+    }
+    .pr-panel-tab {
+      position: relative;
+    }
+    .pr-panel-tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background-color: #2D8CEB;
+    }
+    .caption-shadow-strong {
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1);
+    }
+    .caption-outline {
+      -webkit-text-stroke: 1.2px rgba(0, 0, 0, 0.9);
+      text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+    }
+  </style>
+</head>
+<body class="bg-pr-bg text-pr-text font-sans antialiased selection:bg-pr-blue selection:text-white min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Toast / Status Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Top Premiere Pro CEP Extension Header Bar -->
+  <header class="bg-pr-panel border-b border-pr-border px-3 py-2 flex flex-wrap items-center justify-between gap-2 select-none">
+    <div class="flex items-center gap-2.5">
+      <!-- Premiere Pro Style App Badge -->
+      <div class="w-7 h-7 rounded bg-[#00005B] border border-[#9999FF]/50 flex items-center justify-center shadow-inner">
+        <span class="text-[#9999FF] font-bold text-xs tracking-tighter">Pr</span>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold tracking-tight text-white">BhashaSync AI</h1>
+          <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-pr-blue/20 text-pr-blueHover border border-pr-blue/30">CEP / UXP v2.4</span>
+        </div>
+        <p class="text-[11px] text-pr-muted hidden sm:block">Hindi &amp; Bengali Speech-to-Text • English Caption &amp; Timeline Sync</p>
+      </div>
+    </div>
+
+    <!-- Right Toolbar: Premiere Pro Integration & Quick Exports -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <button onclick="openPluginModal()" class="px-2.5 py-1.5 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-xs font-medium text-pr-text flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-pr-blueHover" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span>Install in Premiere Pro</span>
+      </button>
+
+      <div class="h-4 w-[1px] bg-pr-border hidden sm:block"></div>
+
+      <button onclick="exportSRT()" class="px-2.5 py-1.5 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-xs font-medium text-white flex items-center gap-1.5 transition" title="Download Premiere Pro SubRip (.srt)">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>.SRT</span>
+      </button>
+
+      <button onclick="exportVTT()" class="px-2.5 py-1.5 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-xs font-medium text-white flex items-center gap-1.5 transition" title="Download WebVTT (.vtt)">
+        <span>.VTT</span>
+      </button>
+
+      <button onclick="exportPremiereJSX()" class="px-3 py-1.5 rounded bg-pr-blue hover:bg-pr-blueHover text-xs font-semibold text-white flex items-center gap-1.5 shadow transition" title="Download ExtendScript to auto-import onto Premiere Pro Timeline">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Send to Pr (.JSX)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid (Responsive: Stacks cleanly on mobile/narrow CEP panel, 3-pane dock on wide) -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2 p-2 max-w-[1600px] w-full mx-auto">
+
+    <!-- LEFT PANE (Cols 1-4): Source Media, AI Language Config & Typography Inspector -->
+    <section class="lg:col-span-4 flex flex-col gap-2">
+
+      <!-- Panel 1: Source Media & AI Transcription Engine -->
+      <div class="bg-pr-panel border border-pr-border rounded-md overflow-hidden flex flex-col">
+        <div class="bg-pr-surface/70 border-b border-pr-border px-3 py-1.5 flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-pr-text flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-pr-blue"></span>
+            1. Source Audio &amp; AI Engine
+          </span>
+          <span id="engineStatusBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">READY</span>
+        </div>
+
+        <div class="p-3 space-y-3">
+          <!-- File Dropzone -->
+          <label id="dropZone" for="mediaInput" class="block border border-dashed border-pr-border hover:border-pr-blue bg-pr-bg/60 hover:bg-pr-surface/40 rounded-md p-3 text-center cursor-pointer transition group">
+            <input id="mediaInput" type="file" accept=".mp3,.wav,.m4a,.aac,.ogg,.mp4,audio/*,video/mp4" class="hidden" onchange="handleFileUpload(event)" />
+            <div class="flex flex-col items-center justify-center gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-5 h-5 text-pr-muted group-hover:text-pr-blueHover transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+                <span class="text-[10px] font-mono font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">.MP3 Recommended (&lt;20 MB)</span>
+              </div>
+              <p id="loadedFileName" class="text-xs font-medium text-white truncate max-w-full">Drop .MP3, .WAV, .M4A, .AAC, .OGG or .MP4</p>
+              <p id="fileSizeBadge" class="text-[10px] font-mono text-pr-muted">Fast inline AI upload up to 20 MB</p>
+            </div>
+          </label>
+
+          <!-- Premiere Pro Lightweight MP3 Tip -->
+          <div class="bg-pr-bg/80 border border-pr-border/80 rounded px-2.5 py-2 flex items-start gap-2 text-[11px] text-pr-muted leading-snug">
+            <svg class="w-4 h-4 text-pr-blueHover shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span><strong class="text-pr-text">Tip:</strong> Export audio-only <strong class="text-emerald-300">.MP3</strong> from Premiere Pro (<code class="text-[10px] text-amber-200">File &gt; Export &gt; Media &gt; Format: MP3</code>) to keep files tiny &amp; fast under 20 MB.</span>
+          </div>
+
+          <!-- Quick Demo Presets -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-pr-muted mr-1">Demo Presets:</span>
+            <button onclick="loadSamplePreset('bengali_song')" class="px-2 py-1 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-[11px] text-pr-text transition">
+              🎵 Bengali Reel (Shono Go)
+            </button>
+            <button onclick="loadSamplePreset('hindi_dialogue')" class="px-2 py-1 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-[11px] text-pr-text transition">
+              🎬 Hindi Vlog / Dialogue
+            </button>
+          </div>
+
+          <!-- Source Language & Output Mode Selectors -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Spoken Audio Language</label>
+              <select id="sourceLang" class="w-full bg-pr-bg border border-pr-border rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pr-blue">
+                <option value="Bengali (বাংলা)">Bengali (বাংলা)</option>
+                <option value="Hindi (हिन्दी)">Hindi (हिन्दी)</option>
+                <option value="Auto-Detect (Hindi / Bengali)">Auto-Detect (Hi / Bn)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Caption Output Mode</label>
+              <select id="outputMode" onchange="refreshDisplayedCaptions()" class="w-full bg-pr-bg border border-pr-border rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pr-blue">
+                <option value="english">English Translation</option>
+                <option value="romanized">Romanized (Banglish/Hinglish)</option>
+                <option value="bilingual">Dual (Original + English)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Gemini API Key Field (For Localhost / Standalone Runs; Saved in localStorage) -->
+          <div id="apiKeySection" class="bg-pr-bg/80 border border-pr-border rounded p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="geminiApiKeyInput" class="text-[11px] font-medium text-pr-text flex items-center gap-1.5">
+                <span>Gemini API Key</span>
+                <span id="apiKeyAuthBadge" class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-pr-surface text-pr-muted border border-pr-border">LOCAL</span>
+              </label>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] text-pr-blueHover hover:underline">
+                Get key in AI Studio ↗
+              </a>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false"
+                oninput="handleApiKeyInput(this.value)"
+                placeholder="Paste AIza... key for 127.0.0.1 / local use"
+                class="flex-1 min-w-0 bg-pr-panel border border-pr-border rounded px-2 py-1 text-xs font-mono text-white placeholder-pr-muted focus:outline-none focus:border-pr-blue" />
+              <button type="button" onclick="toggleApiKeyVisibility()" id="toggleApiKeyBtn"
+                class="px-2 py-1 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-[10px] font-mono text-pr-text shrink-0 transition"
+                title="Show or hide API key">
+                Show
+              </button>
+              <button type="button" onclick="clearSavedApiKey()"
+                class="px-2 py-1 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-[10px] font-mono text-pr-muted hover:text-rose-400 shrink-0 transition"
+                title="Clear saved API key">
+                Clear
+              </button>
+            </div>
+            <p id="apiKeyHelpText" class="text-[10px] text-pr-muted leading-snug">
+              Stored locally in your browser (<code class="text-[9px] text-amber-200">localStorage</code>). Leave blank inside Gemini Preview if host auth is active.
+            </p>
+          </div>
+
+          <!-- Caption Pacing & Max Words -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Max Words / Cue</label>
+              <select id="maxWords" class="w-full bg-pr-bg border border-pr-border rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pr-blue">
+                <option value="5">Short Reel (4–5 words)</option>
+                <option value="8" selected>Standard (6–8 words)</option>
+                <option value="12">Cinema Subtitle (10–12 words)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Frame Rate (Timecode)</label>
+              <select id="fpsSelect" onchange="renderCaptionList()" class="w-full bg-pr-bg border border-pr-border rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-pr-blue">
+                <option value="24">23.976 / 24 fps</option>
+                <option value="30" selected>29.97 / 30 fps (Reels)</option>
+                <option value="60">59.94 / 60 fps</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Generate Captions Action Button -->
+          <button id="transcribeBtn" onclick="runGeminiTranscription()" class="w-full py-2 px-3 rounded bg-pr-blue hover:bg-pr-blueHover disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs flex items-center justify-center gap-2 shadow transition">
+            <svg id="transcribeIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+            <span id="transcribeBtnText">Transcribe &amp; Translate Audio with AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 2: Essential Graphics Caption Styling Inspector -->
+      <div class="bg-pr-panel border border-pr-border rounded-md overflow-hidden flex flex-col">
+        <div class="bg-pr-surface/70 border-b border-pr-border px-3 py-1.5 flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-pr-text">2. Essential Graphics Style</span>
+          <button onclick="resetStyleDefaults()" class="text-[10px] text-pr-blueHover hover:underline">Reset</button>
+        </div>
+
+        <div class="p-3 space-y-3 text-xs">
+          <!-- Font Family & Weight -->
+          <div class="grid grid-cols-12 gap-2 items-end">
+            <div class="col-span-8">
+              <label class="block text-[11px] text-pr-muted mb-1">Font Family</label>
+              <select id="styleFont" onchange="updatePreviewStyle()" class="w-full bg-pr-bg border border-pr-border rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-pr-blue">
+                <option value="font-sans">Inter (Clean Modern)</option>
+                <option value="font-display" selected>Montserrat (Bold Reel)</option>
+                <option value="font-serif">Playfair Display (Romantic)</option>
+                <option value="font-mono">JetBrains Mono (Code/Doc)</option>
+              </select>
+            </div>
+            <div class="col-span-4">
+              <button id="boldToggleBtn" onclick="toggleBoldStyle()" class="w-full py-1.5 px-2 rounded border border-pr-blue bg-pr-blue/20 text-white font-extrabold text-xs transition">
+                B • Bold
+              </button>
+            </div>
+          </div>
+
+          <!-- Font Size Slider (Addresses user's request for bigger bold font!) -->
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-pr-muted">Font Size (Reel Scale)</span>
+              <span id="fontSizeVal" class="font-mono text-white">28px</span>
+            </div>
+            <input id="styleFontSize" type="range" min="16" max="46" value="28" oninput="updatePreviewStyle()" class="w-full h-1.5 bg-pr-bg rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- Vertical Position Slider -->
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-pr-muted">Vertical Position (Safe Margin)</span>
+              <span id="posYVal" class="font-mono text-white">16%</span>
+            </div>
+            <input id="stylePosY" type="range" min="5" max="80" value="16" oninput="updatePreviewStyle()" class="w-full h-1.5 bg-pr-bg rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- Colors & Backdrop Style -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Text Color</label>
+              <div class="flex items-center gap-1.5 bg-pr-bg border border-pr-border rounded px-2 py-1">
+                <input id="styleTextColor" type="color" value="#FFFFFF" oninput="updatePreviewStyle()" class="w-5 h-5 bg-transparent border-0 cursor-pointer" />
+                <span id="textColorHex" class="font-mono text-[10px] text-pr-text">#FFFFFF</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Active Highlight</label>
+              <div class="flex items-center gap-1.5 bg-pr-bg border border-pr-border rounded px-2 py-1">
+                <input id="styleAccentColor" type="color" value="#FFD166" oninput="updatePreviewStyle()" class="w-5 h-5 bg-transparent border-0 cursor-pointer" />
+                <span id="accentColorHex" class="font-mono text-[10px] text-pr-text">#FFD166</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] text-pr-muted mb-1">Backdrop</label>
+              <select id="styleBackdrop" onchange="updatePreviewStyle()" class="w-full bg-pr-bg border border-pr-border rounded px-1.5 py-1.5 text-[11px] text-white focus:outline-none">
+                <option value="shadow" selected>Drop Shadow</option>
+                <option value="box">Dark Pill Box</option>
+                <option value="outline">Heavy Outline</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANE (Cols 5-8): Program Monitor & Live Synced Video/Audio Preview -->
+    <section class="lg:col-span-4 bg-pr-panel border border-pr-border rounded-md overflow-hidden flex flex-col">
+      <div class="bg-pr-surface/70 border-b border-pr-border px-3 py-1.5 flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-pr-text">Program Monitor</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="setAspectRatio('9:16')" id="btn916" class="px-2 py-0.5 rounded text-[10px] font-mono bg-pr-blue text-white">9:16 Reel</button>
+          <button onclick="setAspectRatio('16:9')" id="btn169" class="px-2 py-0.5 rounded text-[10px] font-mono bg-pr-bg text-pr-muted hover:text-white">16:9 Wide</button>
+        </div>
+      </div>
+
+      <!-- Monitor Viewport -->
+      <div class="flex-1 bg-[#0E0E0E] p-3 flex flex-col items-center justify-center relative min-h-[340px]">
+        <div id="monitorFrame" class="relative w-full max-w-[270px] aspect-[9/16] bg-black rounded overflow-hidden shadow-2xl border border-pr-border flex items-center justify-center transition-all duration-200">
+          <!-- HTML5 Video Element (Hidden until video uploaded) -->
+          <video id="previewVideo" class="w-full h-full object-cover hidden" playsinline></video>
+
+          <!-- HTML5 Audio Element (For audio-only uploads) -->
+          <audio id="previewAudio" class="hidden"></audio>
+
+          <!-- Visual Canvas / Floral Reel Backdrop when using audio-only or sample preset -->
+          <div id="visualBackdrop" class="w-full h-full relative overflow-hidden flex flex-col items-center justify-center bg-gradient-to-b from-[#1E1426] via-[#131C24] to-[#0E0E0E]">
+            <!-- Decorative Animated Soundwave & Reel Scene -->
+            <div class="absolute inset-0 opacity-35 bg-[radial-gradient(circle_at_50%_30%,#2D8CEB,transparent_68%)]"></div>
+            <div class="z-10 text-center px-4 w-full">
+              <div id="audioStudioBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/50 border border-white/10 text-[9px] font-mono uppercase tracking-wider text-emerald-300 mb-2.5 hidden">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Audio Studio Mode</span>
+              </div>
+              <div id="visualizerBars" class="flex items-end justify-center gap-1 h-16 mb-3 px-2">
+                <span class="w-1.5 bg-sky-400/85 rounded-full h-4 transition-all duration-75"></span>
+                <span class="w-1.5 bg-blue-400/90 rounded-full h-8 transition-all duration-75"></span>
+                <span class="w-1.5 bg-emerald-400/90 rounded-full h-11 transition-all duration-75"></span>
+                <span class="w-1.5 bg-amber-300/90 rounded-full h-6 transition-all duration-75"></span>
+                <span class="w-1.5 bg-pink-400/90 rounded-full h-9 transition-all duration-75"></span>
+                <span class="w-1.5 bg-rose-400/85 rounded-full h-5 transition-all duration-75"></span>
+                <span class="w-1.5 bg-emerald-400/90 rounded-full h-10 transition-all duration-75"></span>
+                <span class="w-1.5 bg-sky-400/85 rounded-full h-7 transition-all duration-75"></span>
+                <span class="w-1.5 bg-blue-400/90 rounded-full h-12 transition-all duration-75"></span>
+                <span class="w-1.5 bg-pink-400/85 rounded-full h-5 transition-all duration-75"></span>
+              </div>
+              <p id="monitorPresetLabel" class="text-[11px] font-mono uppercase tracking-widest text-white/85 truncate max-w-full">Bengali Reel Preview</p>
+              <p id="monitorSubLabel" class="text-[10px] text-white/45 mt-0.5">Upload .MP3 / .MP4 or press Play</p>
+            </div>
+          </div>
+
+          <!-- Safe Margin Guide Overlay (Toggleable) -->
+          <div id="safeMarginOverlay" class="absolute inset-x-4 inset-y-8 border border-dashed border-cyan-400/35 pointer-events-none hidden">
+            <span class="text-[9px] font-mono text-cyan-400/60 px-1">TITLE SAFE</span>
+          </div>
+
+          <!-- LIVE BURNED-IN CAPTION OVERLAY -->
+          <div id="liveCaptionWrapper" style="bottom: 16%;" class="absolute inset-x-3 z-20 flex flex-col items-center text-center pointer-events-none transition-all duration-150">
+            <div id="liveCaptionText" class="font-display font-extrabold text-[28px] leading-tight text-white caption-shadow-strong px-2.5 py-1 rounded max-w-full break-words">
+              Shono go dokhino hawa
+            </div>
+            <div id="liveSubCaptionText" class="text-xs font-medium text-amber-200/95 caption-shadow-strong mt-1 hidden">
+              Listen, O southern breeze
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Premiere Pro Transport Controls & Scrubber -->
+      <div class="bg-pr-surface border-t border-pr-border p-2.5 space-y-2">
+        <!-- Timecode Readout & Scrubber -->
+        <div class="flex items-center justify-between font-mono text-xs">
+          <span id="currentTimecode" class="text-pr-blueHover font-semibold">00:00:00:00</span>
+          <span id="durationTimecode" class="text-pr-muted">00:00:32:00</span>
+        </div>
+
+        <input id="timelineScrubber" type="range" min="0" max="32" step="0.05" value="0" oninput="seekMedia(this.value)" class="w-full h-1.5 bg-pr-bg rounded-lg cursor-pointer" />
+
+        <!-- Transport Buttons -->
+        <div class="flex items-center justify-between pt-0.5">
+          <button onclick="toggleSafeMargins()" class="p-1.5 rounded hover:bg-pr-hover text-pr-muted hover:text-white transition" title="Toggle Safe Margins">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button onclick="stepTime(-1)" class="p-1.5 rounded hover:bg-pr-hover text-pr-text transition" title="Step Back 1s">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+            </button>
+
+            <button id="playPauseBtn" onclick="togglePlayPause()" class="w-9 h-9 rounded-full bg-pr-blue hover:bg-pr-blueHover text-white flex items-center justify-center shadow transition" title="Play / Pause (Space)">
+              <svg id="playIcon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+
+            <button onclick="stepTime(1)" class="p-1.5 rounded hover:bg-pr-hover text-pr-text transition" title="Step Forward 1s">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/></svg>
+            </button>
+          </div>
+
+          <button onclick="syncCurrentCueToPlayhead()" class="px-2 py-1 rounded bg-pr-bg hover:bg-pr-hover border border-pr-border text-[10px] font-mono text-pr-text" title="Set active cue start time to playhead">
+            Mark In
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANE (Cols 9-12): Editable Caption Track & Translation Inspector -->
+    <section class="lg:col-span-4 bg-pr-panel border border-pr-border rounded-md overflow-hidden flex flex-col max-h-[820px]">
+      <div class="bg-pr-surface/70 border-b border-pr-border px-3 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-pr-text">Text • Captions</span>
+          <span id="cueCountBadge" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-pr-bg text-pr-muted border border-pr-border">4 cues</span>
+        </div>
+
+        <!-- Timing Offset & Add Cue Controls -->
+        <div class="flex items-center gap-1">
+          <button onclick="shiftAllTimings(-0.25)" class="px-1.5 py-0.5 rounded bg-pr-bg hover:bg-pr-hover border border-pr-border text-[10px] font-mono text-pr-muted hover:text-white" title="Shift all captions -250ms">-0.25s</button>
+          <button onclick="shiftAllTimings(0.25)" class="px-1.5 py-0.5 rounded bg-pr-bg hover:bg-pr-hover border border-pr-border text-[10px] font-mono text-pr-muted hover:text-white" title="Shift all captions +250ms">+0.25s</button>
+          <button onclick="addNewCue()" class="px-2 py-0.5 rounded bg-pr-blue hover:bg-pr-blueHover text-[11px] font-semibold text-white flex items-center gap-1 transition">
+            <span>+ Cue</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search / Filter & Bulk Translate Bar -->
+      <div class="p-2 bg-pr-bg/60 border-b border-pr-border flex items-center gap-2">
+        <input id="captionSearch" type="text" oninput="renderCaptionList()" placeholder="Filter captions..." class="flex-1 bg-pr-panel border border-pr-border rounded px-2.5 py-1 text-xs text-white placeholder-pr-muted focus:outline-none focus:border-pr-blue" />
+        <button onclick="retranslateEditedCues()" id="retranslateBtn" class="px-2.5 py-1 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-[11px] text-pr-blueHover font-medium whitespace-nowrap transition" title="Re-translate edited Hindi/Bengali lines into English using AI">
+          ↻ Re-Translate Edits
+        </button>
+      </div>
+
+      <!-- Scrollable Caption Cue List -->
+      <div id="captionListContainer" class="flex-1 overflow-y-auto p-2 space-y-2">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Premiere Pro CEP Plugin Installation & Manifest Modal -->
+  <div id="pluginModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-pr-panel border border-pr-border rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-pr-surface px-4 py-3 border-b border-pr-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded bg-[#00005B] border border-[#9999FF]/50 flex items-center justify-center">
+            <span class="text-[#9999FF] font-bold text-[11px]">Pr</span>
+          </div>
+          <h2 class="text-sm font-bold text-white">Install BhashaSync as a Native Premiere Pro Panel</h2>
+        </div>
+        <button onclick="closePluginModal()" class="text-pr-muted hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 text-xs text-pr-text">
+        <p class="leading-relaxed text-pr-muted">
+          Adobe Premiere Pro supports HTML5/JS extensions via <strong class="text-white">Adobe CEP (Common Extensibility Platform)</strong>. You can dock this exact tool inside Premiere Pro under <code class="bg-pr-bg px-1.5 py-0.5 rounded text-pr-blueHover">Window &gt; Extensions &gt; BhashaSync AI</code> in 3 quick steps:
+        </p>
+
+        <div class="bg-pr-bg border border-pr-border rounded p-3 space-y-2">
+          <h3 class="font-semibold text-white">Step 1: Place Extension Folder in Adobe CEP Directory</h3>
+          <ul class="list-disc list-inside space-y-1 text-pr-muted">
+            <li><strong class="text-pr-text">Windows:</strong> <code class="text-[11px] text-amber-300">C:\Program Files (x86)\Common Files\Adobe\CEP\extensions\BhashaSync\</code></li>
+            <li><strong class="text-pr-text">macOS:</strong> <code class="text-[11px] text-amber-300">/Library/Application Support/Adobe/CEP/extensions/BhashaSync/</code></li>
+          </ul>
+        </div>
+
+        <div class="bg-pr-bg border border-pr-border rounded p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-white">Step 2: CSXS/manifest.xml (Included in Download)</h3>
+            <button onclick="downloadCEPManifest()" class="px-2.5 py-1 rounded bg-pr-blue hover:bg-pr-blueHover text-white font-semibold text-[11px]">
+              Download manifest.xml
+            </button>
+          </div>
+          <pre class="bg-[#111] p-2.5 rounded border border-pr-border font-mono text-[10px] text-emerald-400 overflow-x-auto">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;ExtensionManifest Version="7.0" ExtensionBundleId="com.bhashasync.premiere" ExtensionBundleVersion="2.4.0"&gt;
+  &lt;ExtensionList&gt;&lt;Extension Id="com.bhashasync.premiere.panel" Version="2.4.0"/&gt;&lt;/ExtensionList&gt;
+  &lt;ExecutionEnvironment&gt;
+    &lt;HostList&gt;&lt;Host Name="PPRO" Version="[14.0,99.9]"/&gt;&lt;/HostList&gt;
+    &lt;LocaleList&gt;&lt;Locale Code="All"/&gt;&lt;/LocaleList&gt;
+    &lt;RequiredRuntimeList&gt;&lt;RequiredRuntime Name="CSXS" Version="9.0"/&gt;&lt;/RequiredRuntimeList&gt;
+  &lt;/ExecutionEnvironment&gt;
+  &lt;DispatchInfoList&gt;
+    &lt;Extension Id="com.bhashasync.premiere.panel"&gt;
+      &lt;DispatchInfo&gt;
+        &lt;Resources&gt;
+          &lt;MainPath&gt;./index.html&lt;/MainPath&gt;
+          &lt;ScriptPath&gt;./jsx/hostscript.jsx&lt;/ScriptPath&gt;
+        &lt;/Resources&gt;
+        &lt;UI&gt;&lt;Type&gt;Panel&lt;/Type&gt;&lt;Menu&gt;BhashaSync AI Captions&lt;/Menu&gt;
+          &lt;Geometry&gt;&lt;Size&gt;&lt;Height&gt;720&lt;/Height&gt;&lt;Width&gt;420&lt;/Width&gt;&lt;/Size&gt;&lt;/Geometry&gt;
+        &lt;/UI&gt;
+      &lt;/DispatchInfo&gt;
+    &lt;/Extension&gt;
+  &lt;/DispatchInfoList&gt;
+&lt;/ExtensionManifest&gt;</pre>
+        </div>
+
+        <div class="bg-pr-bg border border-pr-border rounded p-3 space-y-1.5">
+          <h3 class="font-semibold text-white">Step 3: One-Click Timeline Import via ExtendScript (.JSX)</h3>
+          <p class="text-pr-muted">
+            Even without installing the CEP folder, click <strong class="text-pr-blueHover">Send to Pr (.JSX)</strong> in the top toolbar to download a self-contained script, then in Premiere Pro press <code class="bg-pr-panel px-1.5 py-0.5 rounded text-white">File &gt; Scripts &gt; Run Script</code> (or run via ExtendScript Toolkit / VS Code) to auto-import your translated `.srt` onto your active sequence!
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-pr-surface px-4 py-2.5 border-t border-pr-border flex justify-end gap-2">
+        <button onclick="exportPremiereJSX()" class="px-3 py-1.5 rounded bg-pr-surface hover:bg-pr-hover border border-pr-border text-xs font-medium text-white">Download hostscript.jsx</button>
+        <button onclick="closePluginModal()" class="px-4 py-1.5 rounded bg-pr-blue hover:bg-pr-blueHover text-xs font-semibold text-white">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE MANAGEMENT & SAMPLE DATA
+    // =========================================================================
+    const HOST_API_KEY = ""; // Runtime environment automatically injects API key when available
+    const LOCAL_STORAGE_API_KEY = "bhashasync_gemini_api_key_v1";
+
+    function getSavedLocalApiKey() {
+      try {
+        return (localStorage.getItem(LOCAL_STORAGE_API_KEY) || "").trim();
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function saveLocalApiKey(val) {
+      try {
+        const cleaned = (val || "").trim();
+        if (cleaned) {
+          localStorage.setItem(LOCAL_STORAGE_API_KEY, cleaned);
+        } else {
+          localStorage.removeItem(LOCAL_STORAGE_API_KEY);
+        }
+      } catch (_) {}
+    }
+
+    function getActiveApiKey() {
+      const inputEl = document.getElementById("geminiApiKeyInput");
+      const typedKey = inputEl ? inputEl.value.trim() : "";
+      if (typedKey) return typedKey;
+      const savedKey = getSavedLocalApiKey();
+      if (savedKey) return savedKey;
+      return (HOST_API_KEY || "").trim();
+    }
+
+    function isRunningLocally() {
+      const host = window.location.hostname || "";
+      return host === "127.0.0.1" || host === "localhost" || window.location.protocol === "file:";
+    }
+
+    function updateApiKeyStatusUI() {
+      const badge = document.getElementById("apiKeyAuthBadge");
+      const helpText = document.getElementById("apiKeyHelpText");
+      const inputEl = document.getElementById("geminiApiKeyInput");
+      const currentVal = inputEl ? inputEl.value.trim() : "";
+
+      if (!badge || !helpText) return;
+
+      if (currentVal) {
+        badge.textContent = "KEY SET";
+        badge.className = "text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        helpText.textContent = "Using your local Gemini API key saved in this browser.";
+      } else if (HOST_API_KEY && !isRunningLocally()) {
+        badge.textContent = "HOST AUTH";
+        badge.className = "text-[9px] font-mono px-1.5 py-0.2 rounded bg-pr-blue/20 text-pr-blueHover border border-pr-blue/30";
+        helpText.textContent = "Connected via preview environment credentials. Add a key above for standalone/local use.";
+      } else {
+        badge.textContent = "KEY NEEDED";
+        badge.className = "text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
+        helpText.textContent = "No API key detected for local run. Paste a Google AI Studio key above before transcribing.";
+      }
+    }
+
+    function handleApiKeyInput(val) {
+      saveLocalApiKey(val);
+      updateApiKeyStatusUI();
+    }
+
+    function toggleApiKeyVisibility() {
+      const inputEl = document.getElementById("geminiApiKeyInput");
+      const btn = document.getElementById("toggleApiKeyBtn");
+      if (!inputEl || !btn) return;
+      if (inputEl.type === "password") {
+        inputEl.type = "text";
+        btn.textContent = "Hide";
+      } else {
+        inputEl.type = "password";
+        btn.textContent = "Show";
+      }
+    }
+
+    function clearSavedApiKey() {
+      const inputEl = document.getElementById("geminiApiKeyInput");
+      if (inputEl) inputEl.value = "";
+      saveLocalApiKey("");
+      updateApiKeyStatusUI();
+      showToast("Cleared saved Gemini API key.", "info");
+    }
+
+    let captions = [
+      {
+        id: 1,
+        start: 0.0,
+        end: 4.0,
+        original: "শোন গো দখিন হাওয়া",
+        romanized: "Shono go dokhino hawa",
+        english: "Listen, O gentle southern breeze"
+      },
+      {
+        id: 2,
+        start: 4.0,
+        end: 8.0,
+        original: "প্রেম করেছি আমি",
+        romanized: "Prem korechi ami",
+        english: "I have fallen deeply in love"
+      },
+      {
+        id: 3,
+        start: 8.0,
+        end: 12.0,
+        original: "লেগেছে চোখেতে নেশা",
+        romanized: "Legeche chokhete nesha",
+        english: "A sweet enchantment fills my eyes"
+      },
+      {
+        id: 4,
+        start: 12.0,
+        end: 16.0,
+        original: "দিক ভুলেছি আমি",
+        romanized: "Dik bhulechi ami",
+        english: "I have completely lost my way"
+      }
+    ];
+
+    let activeCueId = 1;
+    let currentTime = 0;
+    let totalDuration = 32.0;
+    let isPlaying = false;
+    let playbackTimer = null;
+    let uploadedFile = null;
+    let uploadedMediaType = null; // 'video' | 'audio' | null
+    let isBold = true;
+    const MAX_INLINE_FILE_BYTES = 20 * 1024 * 1024; // 20 MB limit
+
+    // Web Audio API State for Real-Time Audio Waveform Visualizer
+    let audioCtx = null;
+    let audioAnalyser = null;
+    let audioSourceNode = null;
+    let audioDataArray = null;
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const apiKeyInput = document.getElementById('geminiApiKeyInput');
+      const savedKey = getSavedLocalApiKey();
+      if (apiKeyInput && savedKey) {
+        apiKeyInput.value = savedKey;
+      }
+      updateApiKeyStatusUI();
+
+      renderCaptionList();
+      updatePreviewStyle();
+      syncCaptionToTime(0);
+
+      // Keyboard shortcut: Spacebar toggles playback when not typing in inputs
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+          e.preventDefault();
+          togglePlayPause();
+        }
+      });
+
+      // Drag and drop handlers
+      const dropZone = document.getElementById('dropZone');
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-pr-blue', 'bg-pr-surface/60');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-pr-blue', 'bg-pr-surface/60');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-pr-blue', 'bg-pr-surface/60');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          processUploadedFile(e.dataTransfer.files[0]);
+        }
+      });
+    });
+
+    // =========================================================================
+    // TOAST NOTIFICATION HELPER (NO alert() USED)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-pr-surface border-pr-blue text-white',
+        success: 'bg-pr-surface border-emerald-500 text-emerald-200',
+        warn: 'bg-pr-surface border-amber-500 text-amber-200',
+        error: 'bg-pr-surface border-rose-500 text-rose-200'
+      };
+      toast.className = `pointer-events-auto border-l-4 ${colors[type] || colors.info} px-3.5 py-2.5 rounded shadow-xl text-xs font-medium flex items-center justify-between gap-2 transition-all duration-300`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // MEDIA UPLOAD & PRESET LOADING
+    // =========================================================================
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (file) processUploadedFile(file);
+    }
+
+    function processUploadedFile(file) {
+      pausePlayback();
+
+      const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+      const sizeBadge = document.getElementById('fileSizeBadge');
+
+      if (file.size > MAX_INLINE_FILE_BYTES) {
+        sizeBadge.textContent = `Too large: ${sizeMB} MB (Max 20 MB)`;
+        sizeBadge.className = 'text-[10px] font-mono text-rose-400 font-semibold';
+        showToast(
+          `File "${file.name}" is ${sizeMB} MB (exceeds the 20 MB browser limit). Export an audio-only .MP3 in Premiere Pro (File > Export > Media > Format: MP3) to keep it under 20 MB.`,
+          'error'
+        );
+        return;
+      }
+
+      uploadedFile = file;
+      const url = URL.createObjectURL(file);
+      document.getElementById('loadedFileName').textContent = file.name;
+      sizeBadge.textContent = `Size: ${sizeMB} MB • Ready for AI`;
+      sizeBadge.className = 'text-[10px] font-mono text-emerald-400';
+
+      const videoEl = document.getElementById('previewVideo');
+      const audioEl = document.getElementById('previewAudio');
+      const backdropEl = document.getElementById('visualBackdrop');
+      const studioBadge = document.getElementById('audioStudioBadge');
+
+      const lowerName = file.name.toLowerCase();
+      const isAudioFile = file.type.startsWith('audio/') ||
+        ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac'].some(ext => lowerName.endsWith(ext));
+
+      if (!isAudioFile && file.type.startsWith('video/')) {
+        uploadedMediaType = 'video';
+        videoEl.src = url;
+        videoEl.classList.remove('hidden');
+        backdropEl.classList.add('hidden');
+        studioBadge.classList.add('hidden');
+        audioEl.src = '';
+
+        videoEl.onloadedmetadata = () => {
+          totalDuration = videoEl.duration || 30;
+          updateDurationUI();
+          seekMedia(0);
+          showToast(`Loaded video "${file.name}" (${sizeMB} MB). Click "Transcribe & Translate Audio" to generate captions.`, 'success');
+        };
+      } else {
+        uploadedMediaType = 'audio';
+        audioEl.src = url;
+        videoEl.classList.add('hidden');
+        videoEl.src = '';
+        backdropEl.classList.remove('hidden');
+        studioBadge.classList.remove('hidden');
+        document.getElementById('monitorPresetLabel').textContent = file.name;
+        document.getElementById('monitorSubLabel').textContent = `Audio Studio (${sizeMB} MB) • Ready to Transcribe`;
+
+        setupWebAudioVisualizer(audioEl);
+
+        audioEl.onloadedmetadata = () => {
+          totalDuration = audioEl.duration || 30;
+          updateDurationUI();
+          seekMedia(0);
+          showToast(`Loaded audio "${file.name}" (${sizeMB} MB) in Audio Studio Mode.`, 'success');
+        };
+      }
+    }
+
+    function setupWebAudioVisualizer(audioEl) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          audioAnalyser = audioCtx.createAnalyser();
+          audioAnalyser.fftSize = 64;
+          audioSourceNode = audioCtx.createMediaElementSource(audioEl);
+          audioSourceNode.connect(audioAnalyser);
+          audioAnalyser.connect(audioCtx.destination);
+          audioDataArray = new Uint8Array(audioAnalyser.frequencyBinCount);
+        }
+      } catch (e) {
+        // Fallback gracefully to animated bars if Web Audio context is restricted
+        audioAnalyser = null;
+      }
+    }
+
+    function loadSamplePreset(presetKey) {
+      pausePlayback();
+      uploadedFile = null;
+      uploadedMediaType = null;
+      const videoEl = document.getElementById('previewVideo');
+      const audioEl = document.getElementById('previewAudio');
+      const backdropEl = document.getElementById('visualBackdrop');
+      const studioBadge = document.getElementById('audioStudioBadge');
+      const sizeBadge = document.getElementById('fileSizeBadge');
+
+      videoEl.classList.add('hidden');
+      videoEl.src = '';
+      audioEl.src = '';
+      backdropEl.classList.remove('hidden');
+      studioBadge.classList.add('hidden');
+      sizeBadge.textContent = 'Fast inline AI upload up to 20 MB';
+      sizeBadge.className = 'text-[10px] font-mono text-pr-muted';
+
+      if (presetKey === 'bengali_song') {
+        document.getElementById('sourceLang').value = 'Bengali (বাংলা)';
+        document.getElementById('loadedFileName').textContent = 'Sample: Shono_Go_Dokhino_Hawa.mp4';
+        document.getElementById('monitorPresetLabel').textContent = 'Bengali Song Reel (32s)';
+        document.getElementById('monitorSubLabel').textContent = '00:00–00:16 Vocals • 00:16–00:32 Instrumental';
+        totalDuration = 32.0;
+        captions = [
+          { id: 1, start: 0.0, end: 4.0, original: "শোন গো দখিন হাওয়া", romanized: "Shono go dokhino hawa", english: "Listen, O gentle southern breeze" },
+          { id: 2, start: 4.0, end: 8.0, original: "প্রেম করেছি আমি", romanized: "Prem korechi ami", english: "I have fallen deeply in love" },
+          { id: 3, start: 8.0, end: 12.0, original: "লেগেছে চোখেতে নেশা", romanized: "Legeche chokhete nesha", english: "A sweet enchantment fills my eyes" },
+          { id: 4, start: 12.0, end: 16.0, original: "দিক ভুলেছি আমি", romanized: "Dik bhulechi ami", english: "I have completely lost my way" }
+        ];
+        showToast('Loaded Bengali Reel preset with bold centered captions.', 'info');
+      } else {
+        document.getElementById('sourceLang').value = 'Hindi (हिन्दी)';
+        document.getElementById('loadedFileName').textContent = 'Sample: Mumbai_Monsoon_Vlog.mp4';
+        document.getElementById('monitorPresetLabel').textContent = 'Hindi Cinematic Vlog (18s)';
+        document.getElementById('monitorSubLabel').textContent = 'Hindi Speech → English Captions';
+        totalDuration = 18.0;
+        captions = [
+          { id: 1, start: 0.0, end: 4.2, original: "बारिश की ये पहली बूंदें दिल को छू जाती हैं", romanized: "Baarish ki ye pehli boondein dil ko chhoo jaati hain", english: "These first drops of rain touch the soul" },
+          { id: 2, start: 4.2, end: 8.8, original: "मुंबई की शाम और गरमा गरम चाय", romanized: "Mumbai ki shaam aur garma garam chai", english: "An evening in Mumbai with piping hot tea" },
+          { id: 3, start: 8.8, end: 13.5, original: "हर सफ़र एक नई कहानी लेकर आता है", romanized: "Har safar ek nayi kahaani lekar aata hai", english: "Every journey brings a brand new story" },
+          { id: 4, start: 13.5, end: 18.0, original: "चलिए आज इस शहर को करीब से देखते हैं", romanized: "Chaliye aaj is shehar ko kareeb se dekhte hain", english: "Let's explore this city up close today" }
+        ];
+        showToast('Loaded Hindi Vlog preset with English translation.', 'info');
+      }
+
+      updateDurationUI();
+      seekMedia(0);
+      renderCaptionList();
+    }
+
+    // =========================================================================
+    // GEMINI AI AUDIO TRANSCRIPTION & TRANSLATION ENGINE
+    // =========================================================================
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          const base64 = result.split(',')[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function fetchWithRetry(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const res = await fetch(url, options);
+          if (!res.ok) {
+            if (res.status === 429 || res.status >= 500) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+          }
+          return res;
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    async function runGeminiTranscription() {
+      const btn = document.getElementById('transcribeBtn');
+      const btnText = document.getElementById('transcribeBtnText');
+      const statusBadge = document.getElementById('engineStatusBadge');
+      const sourceLang = document.getElementById('sourceLang').value;
+      const maxWords = document.getElementById('maxWords').value;
+
+      if (!uploadedFile) {
+        showToast('Please upload an .MP3, .WAV, or .MP4 file first, or edit the active demo preset cues.', 'warn');
+        return;
+      }
+
+      if (uploadedFile.size > MAX_INLINE_FILE_BYTES) {
+        const sizeMB = (uploadedFile.size / (1024 * 1024)).toFixed(2);
+        showToast(`File is ${sizeMB} MB (exceeds 20 MB limit). Please export an audio-only .MP3 in Premiere Pro.`, 'error');
+        return;
+      }
+
+      const activeKey = getActiveApiKey();
+      if (!activeKey) {
+        updateApiKeyStatusUI();
+        const apiKeyInput = document.getElementById('geminiApiKeyInput');
+        if (apiKeyInput) apiKeyInput.focus();
+        showToast(
+          'Missing Gemini API key for local run. Paste your Google AI Studio API key in the "Gemini API Key" box before transcribing.',
+          'warn'
+        );
+        return;
+      }
+
+      let mimeType = resolveMediaMimeType(uploadedFile);
+
+      try {
+        btn.disabled = true;
+        btnText.textContent = 'Analyzing Speech & Syncing Timestamps...';
+        statusBadge.textContent = 'AI PROCESSING';
+        statusBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30';
+
+        const base64Data = await fileToBase64(uploadedFile);
+
+        const prompt = [
+          "You are a professional subtitle & captioning engine for Adobe Premiere Pro.",
+          `Analyze the spoken or sung audio in this media file. The primary language is ${sourceLang}.`,
+          `Segment the speech/vocals into accurate, time-aligned subtitle cues with a maximum of around ${maxWords} words per cue.`,
+          "Leave instrumental breaks or silent sections blank (do not fabricate lyrics during silence).",
+          "For each cue, provide:",
+          '1. "start": start time in seconds (number, e.g., 0.0)',
+          '2. "end": end time in seconds (number, e.g., 4.0)',
+          '3. "original": accurate transcription in native script (Bengali script for Bengali, Devanagari script for Hindi)',
+          '4. "romanized": phonetic Romanized transliteration (Banglish or Hinglish)',
+          '5. "english": natural, expressive English translation suitable for video captions.'
+        ].join("\n");
+
+        const buildPayload = (resolvedMime) => ({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    mimeType: resolvedMime,
+                    data: base64Data
+                  }
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  start: { type: "NUMBER" },
+                  end: { type: "NUMBER" },
+                  original: { type: "STRING" },
+                  romanized: { type: "STRING" },
+                  english: { type: "STRING" }
+                },
+                required: ["start", "end", "original", "romanized", "english"]
+              }
+            }
+          }
+        });
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(activeKey)}`;
+
+        let response = await fetchWithRetry(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildPayload(mimeType))
+        });
+
+        // If the server rejects a specific audio MIME type (e.g. audio/mp3 vs audio/mpeg), retry once with audio/mpeg
+        if (!response.ok && mimeType === 'audio/mp3') {
+          const fallbackResponse = await fetchWithRetry(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildPayload('audio/mpeg'))
+          });
+          if (fallbackResponse.ok) {
+            mimeType = 'audio/mpeg';
+            response = fallbackResponse;
+          }
+        }
+
+        if (!response.ok) {
+          let errDetail = `HTTP ${response.status}`;
+          try {
+            const errJson = await response.json();
+            if (errJson?.error?.message) errDetail = errJson.error.message;
+          } catch (_) {}
+          throw new Error(errDetail);
+        }
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (!rawText) {
+          const finishReason = result?.candidates?.[0]?.finishReason;
+          throw new Error(finishReason ? `No text returned (${finishReason})` : 'Empty caption response from AI.');
+        }
+
+        const parsedCues = JSON.parse(rawText);
+        if (!Array.isArray(parsedCues) || parsedCues.length === 0) {
+          showToast('No speech detected in the uploaded media.', 'warn');
+        } else {
+          captions = parsedCues.map((c, idx) => ({
+            id: idx + 1,
+            start: Math.max(0, Number(c.start) || 0),
+            end: Math.max((Number(c.start) || 0) + 0.5, Number(c.end) || 2),
+            original: c.original || '',
+            romanized: c.romanized || '',
+            english: c.english || ''
+          }));
+          renderCaptionList();
+          syncCaptionToTime(currentTime);
+          showToast(`Generated ${captions.length} time-synced captions!`, 'success');
+        }
+      } catch (err) {
+        console.error('Transcription error:', err);
+        const detail = err && err.message ? err.message : 'Network or API error';
+        showToast(`Transcription failed (${mimeType || 'audio'}): ${detail}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Transcribe & Translate Audio with AI';
+        statusBadge.textContent = 'READY';
+        statusBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      }
+    }
+
+    function resolveMediaMimeType(file) {
+      const name = (file.name || '').toLowerCase();
+      if (name.endsWith('.mp3')) return 'audio/mp3';
+      if (name.endsWith('.wav')) return 'audio/wav';
+      if (name.endsWith('.m4a')) return 'audio/mp4';
+      if (name.endsWith('.aac')) return 'audio/aac';
+      if (name.endsWith('.ogg')) return 'audio/ogg';
+      if (name.endsWith('.flac')) return 'audio/flac';
+      if (name.endsWith('.mp4')) return 'video/mp4';
+      if (file.type === 'audio/mpeg') return 'audio/mp3';
+      return file.type || 'audio/mp3';
+    }
+
+    async function retranslateEditedCues() {
+      const btn = document.getElementById('retranslateBtn');
+      if (captions.length === 0) return;
+
+      const activeKey = getActiveApiKey();
+      if (!activeKey) {
+        updateApiKeyStatusUI();
+        showToast('Add a Gemini API key in the sidebar before re-translating cues.', 'warn');
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Translating...';
+
+        const prompt = "Translate and transliterate the following Hindi/Bengali caption lines into natural English and clean Romanized text, preserving their exact IDs:\n" +
+          JSON.stringify(captions.map(c => ({ id: c.id, original: c.original })));
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  id: { type: "INTEGER" },
+                  romanized: { type: "STRING" },
+                  english: { type: "STRING" }
+                },
+                required: ["id", "romanized", "english"]
+              }
+            }
+          }
+        };
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const response = await fetchWithRetry(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawText) {
+          const updates = JSON.parse(rawText);
+          updates.forEach(u => {
+            const target = captions.find(c => c.id === u.id);
+            if (target) {
+              target.romanized = u.romanized;
+              target.english = u.english;
+            }
+          });
+          renderCaptionList();
+          syncCaptionToTime(currentTime);
+          showToast('Updated English translations from your edited text!', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Could not re-translate cues right now.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↻ Re-Translate Edits';
+      }
+    }
+
+    // =========================================================================
+    // CAPTION TIMELINE LIST RENDERING & INLINE EDITING
+    // =========================================================================
+    function formatSMPTE(seconds) {
+      const fps = parseInt(document.getElementById('fpsSelect').value, 10) || 30;
+      const hrs = Math.floor(seconds / 3600);
+      const mins = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      const frames = Math.floor((seconds % 1) * fps);
+      return [hrs, mins, secs, frames].map(v => String(v).padStart(2, '0')).join(':');
+    }
+
+    function renderCaptionList() {
+      const container = document.getElementById('captionListContainer');
+      const filter = document.getElementById('captionSearch').value.trim().toLowerCase();
+      document.getElementById('cueCountBadge').textContent = `${captions.length} cues`;
+
+      const filtered = captions.filter(c =>
+        c.original.toLowerCase().includes(filter) ||
+        c.romanized.toLowerCase().includes(filter) ||
+        c.english.toLowerCase().includes(filter)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-pr-muted">No caption cues match your filter. Click <strong>+ Cue</strong> to add one.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((cue, index) => {
+        const isActive = cue.id === activeCueId;
+        return `
+          <div id="cue-card-${cue.id}" onclick="selectCue(${cue.id})" class="rounded border ${isActive ? 'border-pr-blue bg-pr-surface/90 shadow-md' : 'border-pr-border bg-pr-bg/80 hover:border-pr-muted/60'} p-2.5 transition cursor-pointer">
+            <!-- Cue Header: Index, Timecode Inputs & Actions -->
+            <div class="flex items-center justify-between gap-1.5 mb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${isActive ? 'bg-pr-blue text-white' : 'bg-pr-surface text-pr-muted'}">#${index + 1}</span>
+                <div class="flex items-center gap-1 font-mono text-[11px]">
+                  <input type="number" step="0.1" min="0" value="${cue.start.toFixed(2)}"
+                    onchange="updateCueTime(${cue.id}, 'start', this.value)"
+                    onclick="event.stopPropagation()"
+                    class="w-14 bg-pr-panel border border-pr-border rounded px-1 py-0.5 text-center text-pr-blueHover focus:outline-none focus:border-pr-blue"
+                    title="Start time (seconds)" />
+                  <span class="text-pr-muted">→</span>
+                  <input type="number" step="0.1" min="0" value="${cue.end.toFixed(2)}"
+                    onchange="updateCueTime(${cue.id}, 'end', this.value)"
+                    onclick="event.stopPropagation()"
+                    class="w-14 bg-pr-panel border border-pr-border rounded px-1 py-0.5 text-center text-pr-text focus:outline-none focus:border-pr-blue"
+                    title="End time (seconds)" />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                <button onclick="splitCue(${cue.id})" class="p-1 rounded hover:bg-pr-hover text-pr-muted hover:text-white" title="Split cue in half">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                </button>
+                <button onclick="deleteCue(${cue.id})" class="p-1 rounded hover:bg-rose-500/20 text-pr-muted hover:text-rose-400" title="Delete cue">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Editable Original Language Line (Hindi / Bengali) -->
+            <div class="space-y-1.5" onclick="event.stopPropagation()">
+              <div>
+                <label class="block text-[9px] uppercase tracking-wider text-pr-muted mb-0.5">Original (Hindi / Bengali)</label>
+                <input type="text" value="${escapeHtml(cue.original)}"
+                  oninput="updateCueText(${cue.id}, 'original', this.value)"
+                  class="w-full bg-pr-panel/90 border border-pr-border/80 focus:border-pr-blue rounded px-2 py-1 text-xs text-white focus:outline-none" />
+              </div>
+
+              <!-- Editable Romanized Line -->
+              <div>
+                <label class="block text-[9px] uppercase tracking-wider text-pr-muted mb-0.5">Romanized (Banglish / Hinglish)</label>
+                <input type="text" value="${escapeHtml(cue.romanized)}"
+                  oninput="updateCueText(${cue.id}, 'romanized', this.value)"
+                  class="w-full bg-pr-panel/90 border border-pr-border/80 focus:border-pr-blue rounded px-2 py-1 text-xs text-amber-200/90 focus:outline-none" />
+              </div>
+
+              <!-- Editable English Translation Caption -->
+              <div>
+                <label class="block text-[9px] uppercase tracking-wider text-pr-blueHover font-semibold mb-0.5">English Caption (Editable)</label>
+                <textarea rows="2"
+                  oninput="updateCueText(${cue.id}, 'english', this.value)"
+                  class="w-full bg-pr-panel border border-pr-border focus:border-pr-blue rounded px-2 py-1 text-xs font-semibold text-white focus:outline-none resize-none">${escapeHtml(cue.english)}</textarea>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function selectCue(id) {
+      activeCueId = id;
+      const cue = captions.find(c => c.id === id);
+      if (cue) {
+        seekMedia(cue.start + 0.05);
+      }
+      renderCaptionList();
+    }
+
+    function updateCueText(id, field, value) {
+      const cue = captions.find(c => c.id === id);
+      if (cue) {
+        cue[field] = value;
+        syncCaptionToTime(currentTime);
+      }
+    }
+
+    function updateCueTime(id, field, val) {
+      const num = parseFloat(val);
+      if (isNaN(num) || num < 0) return;
+      const cue = captions.find(c => c.id === id);
+      if (cue) {
+        cue[field] = num;
+        if (cue.end <= cue.start) cue.end = cue.start + 0.5;
+        captions.sort((a, b) => a.start - b.start);
+        renderCaptionList();
+        syncCaptionToTime(currentTime);
+      }
+    }
+
+    function splitCue(id) {
+      const idx = captions.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const cue = captions[idx];
+      const mid = Number(((cue.start + cue.end) / 2).toFixed(2));
+      const newId = Math.max(0, ...captions.map(c => c.id)) + 1;
+
+      const firstHalf = { ...cue, end: mid };
+      const secondHalf = {
+        id: newId,
+        start: mid,
+        end: cue.end,
+        original: cue.original,
+        romanized: cue.romanized,
+        english: cue.english
+      };
+
+      captions.splice(idx, 1, firstHalf, secondHalf);
+      renderCaptionList();
+      showToast('Split caption block into two cues.', 'info');
+    }
+
+    function deleteCue(id) {
+      captions = captions.filter(c => c.id !== id);
+      renderCaptionList();
+      syncCaptionToTime(currentTime);
+    }
+
+    function addNewCue() {
+      const lastCue = captions[captions.length - 1];
+      const start = lastCue ? Number(lastCue.end.toFixed(2)) : Number(currentTime.toFixed(2));
+      const end = Number((start + 3.0).toFixed(2));
+      const newId = Math.max(0, ...captions.map(c => c.id)) + 1;
+
+      captions.push({
+        id: newId,
+        start,
+        end,
+        original: "নতুন লাইন / नई लाइन",
+        romanized: "Notun line / Nayi line",
+        english: "New English caption line"
+      });
+
+      if (end > totalDuration) {
+        totalDuration = end;
+        updateDurationUI();
+      }
+
+      activeCueId = newId;
+      renderCaptionList();
+      syncCaptionToTime(start + 0.1);
+    }
+
+    function shiftAllTimings(delta) {
+      captions.forEach(c => {
+        c.start = Math.max(0, Number((c.start + delta).toFixed(2)));
+        c.end = Math.max(c.start + 0.3, Number((c.end + delta).toFixed(2)));
+      });
+      renderCaptionList();
+      syncCaptionToTime(currentTime);
+      showToast(`Shifted all captions by ${delta > 0 ? '+' : ''}${delta}s`, 'info');
+    }
+
+    function syncCurrentCueToPlayhead() {
+      const cue = captions.find(c => c.id === activeCueId);
+      if (!cue) return;
+      const dur = Math.max(0.5, cue.end - cue.start);
+      cue.start = Number(currentTime.toFixed(2));
+      cue.end = Number((cue.start + dur).toFixed(2));
+      captions.sort((a, b) => a.start - b.start);
+      renderCaptionList();
+      syncCaptionToTime(currentTime);
+      showToast(`Synced cue start to ${formatSMPTE(currentTime)}`, 'success');
+    }
+
+    // =========================================================================
+    // PROGRAM MONITOR PLAYBACK & LIVE CAPTION RENDERING
+    // =========================================================================
+    function updateDurationUI() {
+      document.getElementById('timelineScrubber').max = totalDuration;
+      document.getElementById('durationTimecode').textContent = formatSMPTE(totalDuration);
+    }
+
+    function togglePlayPause() {
+      if (isPlaying) {
+        pausePlayback();
+      } else {
+        startPlayback();
+      }
+    }
+
+    function startPlayback() {
+      if (currentTime >= totalDuration) {
+        currentTime = 0;
+      }
+      isPlaying = true;
+      document.getElementById('playIcon').classList.add('hidden');
+      document.getElementById('pauseIcon').classList.remove('hidden');
+
+      const videoEl = document.getElementById('previewVideo');
+      const audioEl = document.getElementById('previewAudio');
+
+      if (uploadedMediaType === 'video') {
+        videoEl.currentTime = currentTime;
+        videoEl.play();
+      } else if (uploadedMediaType === 'audio') {
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        audioEl.currentTime = currentTime;
+        audioEl.play();
+      }
+
+      clearInterval(playbackTimer);
+      playbackTimer = setInterval(() => {
+        if (uploadedMediaType === 'video') {
+          currentTime = videoEl.currentTime;
+          if (videoEl.ended) pausePlayback();
+        } else if (uploadedMediaType === 'audio') {
+          currentTime = audioEl.currentTime;
+          animateAudioVisualizer();
+          if (audioEl.ended) pausePlayback();
+        } else {
+          currentTime += 0.05;
+          animateDemoBars();
+          if (currentTime >= totalDuration) {
+            currentTime = totalDuration;
+            pausePlayback();
+          }
+        }
+        updatePlayheadUI();
+      }, 50);
+    }
+
+    function pausePlayback() {
+      isPlaying = false;
+      document.getElementById('playIcon').classList.remove('hidden');
+      document.getElementById('pauseIcon').classList.add('hidden');
+      clearInterval(playbackTimer);
+
+      const videoEl = document.getElementById('previewVideo');
+      const audioEl = document.getElementById('previewAudio');
+      if (!videoEl.paused) videoEl.pause();
+      if (!audioEl.paused) audioEl.pause();
+    }
+
+    function seekMedia(seconds) {
+      currentTime = Math.max(0, Math.min(totalDuration, Number(seconds)));
+      const videoEl = document.getElementById('previewVideo');
+      const audioEl = document.getElementById('previewAudio');
+      if (uploadedMediaType === 'video') videoEl.currentTime = currentTime;
+      if (uploadedMediaType === 'audio') audioEl.currentTime = currentTime;
+      updatePlayheadUI();
+    }
+
+    function stepTime(delta) {
+      seekMedia(currentTime + delta);
+    }
+
+    function updatePlayheadUI() {
+      document.getElementById('timelineScrubber').value = currentTime;
+      document.getElementById('currentTimecode').textContent = formatSMPTE(currentTime);
+      syncCaptionToTime(currentTime);
+    }
+
+    function animateDemoBars() {
+      const bars = document.querySelectorAll('#visualizerBars span');
+      bars.forEach(bar => {
+        const h = Math.floor(Math.random() * 44) + 10;
+        bar.style.height = `${h}px`;
+      });
+    }
+
+    function animateAudioVisualizer() {
+      const bars = document.querySelectorAll('#visualizerBars span');
+      if (audioAnalyser && audioDataArray) {
+        audioAnalyser.getByteFrequencyData(audioDataArray);
+        bars.forEach((bar, i) => {
+          const binIdx = Math.min(audioDataArray.length - 1, i * 2 + 1);
+          const val = audioDataArray[binIdx] || 0;
+          const heightPx = Math.max(8, Math.round((val / 255) * 58));
+          bar.style.height = `${heightPx}px`;
+        });
+      } else {
+        animateDemoBars();
+      }
+    }
+
+    function syncCaptionToTime(timeSec) {
+      const mode = document.getElementById('outputMode').value;
+      const primaryEl = document.getElementById('liveCaptionText');
+      const subEl = document.getElementById('liveSubCaptionText');
+
+      const matchingCue = captions.find(c => timeSec >= c.start && timeSec <= c.end);
+
+      if (!matchingCue) {
+        primaryEl.textContent = '';
+        primaryEl.classList.add('opacity-0');
+        subEl.classList.add('hidden');
+        return;
+      }
+
+      primaryEl.classList.remove('opacity-0');
+
+      if (matchingCue.id !== activeCueId) {
+        activeCueId = matchingCue.id;
+        // Highlight active card without stealing input focus
+        document.querySelectorAll('[id^="cue-card-"]').forEach(el => {
+          el.classList.remove('border-pr-blue', 'bg-pr-surface/90');
+          el.classList.add('border-pr-border', 'bg-pr-bg/80');
+        });
+        const activeCard = document.getElementById(`cue-card-${activeCueId}`);
+        if (activeCard) {
+          activeCard.classList.remove('border-pr-border', 'bg-pr-bg/80');
+          activeCard.classList.add('border-pr-blue', 'bg-pr-surface/90');
+        }
+      }
+
+      if (mode === 'english') {
+        primaryEl.textContent = matchingCue.english;
+        subEl.classList.add('hidden');
+      } else if (mode === 'romanized') {
+        primaryEl.textContent = matchingCue.romanized;
+        subEl.classList.add('hidden');
+      } else {
+        // Dual Bilingual
+        primaryEl.textContent = matchingCue.english;
+        subEl.textContent = `${matchingCue.original} • ${matchingCue.romanized}`;
+        subEl.classList.remove('hidden');
+      }
+    }
+
+    function refreshDisplayedCaptions() {
+      syncCaptionToTime(currentTime);
+    }
+
+    // =========================================================================
+    // ESSENTIAL GRAPHICS TYPOGRAPHY & MONITOR CONTROLS
+    // =========================================================================
+    function toggleBoldStyle() {
+      isBold = !isBold;
+      const btn = document.getElementById('boldToggleBtn');
+      if (isBold) {
+        btn.className = 'w-full py-1.5 px-2 rounded border border-pr-blue bg-pr-blue/20 text-white font-extrabold text-xs transition';
+      } else {
+        btn.className = 'w-full py-1.5 px-2 rounded border border-pr-border bg-pr-bg text-pr-muted font-normal text-xs transition';
+      }
+      updatePreviewStyle();
+    }
+
+    function updatePreviewStyle() {
+      const fontClass = document.getElementById('styleFont').value;
+      const fontSize = document.getElementById('styleFontSize').value;
+      const posY = document.getElementById('stylePosY').value;
+      const textColor = document.getElementById('styleTextColor').value;
+      const accentColor = document.getElementById('styleAccentColor').value;
+      const backdrop = document.getElementById('styleBackdrop').value;
+
+      document.getElementById('fontSizeVal').textContent = `${fontSize}px`;
+      document.getElementById('posYVal').textContent = `${posY}%`;
+      document.getElementById('textColorHex').textContent = textColor.toUpperCase();
+      document.getElementById('accentColorHex').textContent = accentColor.toUpperCase();
+
+      const wrapper = document.getElementById('liveCaptionWrapper');
+      const primaryEl = document.getElementById('liveCaptionText');
+      const subEl = document.getElementById('liveSubCaptionText');
+
+      wrapper.style.bottom = `${posY}%`;
+      primaryEl.style.fontSize = `${fontSize}px`;
+      primaryEl.style.color = textColor;
+      subEl.style.color = accentColor;
+
+      // Reset font & backdrop classes
+      primaryEl.classList.remove('font-sans', 'font-display', 'font-serif', 'font-mono', 'font-extrabold', 'font-normal', 'caption-shadow-strong', 'caption-outline', 'bg-black/75');
+      primaryEl.classList.add(fontClass, isBold ? 'font-extrabold' : 'font-normal');
+
+      if (backdrop === 'shadow') {
+        primaryEl.classList.add('caption-shadow-strong');
+      } else if (backdrop === 'box') {
+        primaryEl.classList.add('bg-black/75');
+      } else if (backdrop === 'outline') {
+        primaryEl.classList.add('caption-outline');
+      }
+    }
+
+    function resetStyleDefaults() {
+      document.getElementById('styleFont').value = 'font-display';
+      document.getElementById('styleFontSize').value = 28;
+      document.getElementById('stylePosY').value = 16;
+      document.getElementById('styleTextColor').value = '#FFFFFF';
+      document.getElementById('styleAccentColor').value = '#FFD166';
+      document.getElementById('styleBackdrop').value = 'shadow';
+      isBold = true;
+      toggleBoldStyle();
+      toggleBoldStyle();
+    }
+
+    function setAspectRatio(ratio) {
+      const frame = document.getElementById('monitorFrame');
+      const b916 = document.getElementById('btn916');
+      const b169 = document.getElementById('btn169');
+
+      if (ratio === '9:16') {
+        frame.className = 'relative w-full max-w-[270px] aspect-[9/16] bg-black rounded overflow-hidden shadow-2xl border border-pr-border flex items-center justify-center transition-all duration-200';
+        b916.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-pr-blue text-white';
+        b169.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-pr-bg text-pr-muted hover:text-white';
+      } else {
+        frame.className = 'relative w-full max-w-full aspect-[16/9] bg-black rounded overflow-hidden shadow-2xl border border-pr-border flex items-center justify-center transition-all duration-200';
+        b169.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-pr-blue text-white';
+        b916.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-pr-bg text-pr-muted hover:text-white';
+      }
+    }
+
+    function toggleSafeMargins() {
+      document.getElementById('safeMarginOverlay').classList.toggle('hidden');
+    }
+
+    // =========================================================================
+    // PREMIERE PRO EXPORTERS (.SRT, .VTT, EXTENDSCRIPT .JSX, CEP MANIFEST)
+    // =========================================================================
+    function formatSRTTime(seconds) {
+      const hrs = Math.floor(seconds / 3600);
+      const mins = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      const ms = Math.round((seconds % 1) * 1000);
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+    }
+
+    function formatVTTTime(seconds) {
+      return formatSRTTime(seconds).replace(',', '.');
+    }
+
+    function getFormattedCueLine(cue) {
+      const mode = document.getElementById('outputMode').value;
+      if (mode === 'english') return cue.english;
+      if (mode === 'romanized') return cue.romanized;
+      return `${cue.english}\n${cue.original}`;
+    }
+
+    function triggerFileDownload(filename, content, mimeType = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function buildSRTString() {
+      return captions.map((cue, idx) => {
+        return `${idx + 1}\n${formatSRTTime(cue.start)} --> ${formatSRTTime(cue.end)}\n${getFormattedCueLine(cue)}\n`;
+      }).join('\n');
+    }
+
+    function exportSRT() {
+      if (captions.length === 0) return showToast('No captions to export.', 'warn');
+      const srt = buildSRTString();
+      triggerFileDownload('BhashaSync_Premiere_Captions.srt', srt);
+      showToast('Downloaded Premiere Pro .SRT file! Drag directly onto your Pr timeline.', 'success');
+    }
+
+    function exportVTT() {
+      if (captions.length === 0) return showToast('No captions to export.', 'warn');
+      const vttBody = captions.map((cue, idx) => {
+        return `${idx + 1}\n${formatVTTTime(cue.start)} --> ${formatVTTTime(cue.end)}\n${getFormattedCueLine(cue)}\n`;
+      }).join('\n');
+      triggerFileDownload('BhashaSync_Captions.vtt', `WEBVTT\n\n${vttBody}`);
+      showToast('Downloaded WebVTT (.vtt) subtitle file.', 'success');
+    }
+
+    function exportPremiereJSX() {
+      if (captions.length === 0) return showToast('No captions to send to Premiere Pro.', 'warn');
+
+      const srtContent = buildSRTString()
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, '\\n');
+      const jsxScript = [
+        "// ============================================================================",
+        "// BhashaSync AI — Adobe Premiere Pro ExtendScript (.jsx)",
+        "// Automatically writes translated captions to an .SRT file and imports it",
+        "// directly into your active Premiere Pro Project & Timeline Sequence.",
+        "// ============================================================================",
+        "#target premierepro",
+        "",
+        "(function() {",
+        "    if (!app.project) {",
+        '        alert("BhashaSync: Please open an Adobe Premiere Pro project first.");',
+        "        return;",
+        "    }",
+        "",
+        `    var srtData = "${srtContent}";`,
+        "    var tempFolder = Folder.temp;",
+        '    var srtFile = new File(tempFolder.fsName + "/BhashaSync_AutoCaptions_" + new Date().getTime() + ".srt");',
+        "",
+        '    srtFile.encoding = "UTF-8";',
+        '    if (!srtFile.open("w")) {',
+        '        alert("BhashaSync: Unable to write temporary SRT file.");',
+        "        return;",
+        "    }",
+        "    srtFile.write(srtData);",
+        "    srtFile.close();",
+        "",
+        "    var importSuccess = app.project.importFiles([srtFile.fsName], true, app.project.rootItem, false);",
+        "",
+        "    if (importSuccess && app.project.activeSequence) {",
+        "        var seq = app.project.activeSequence;",
+        "        var rootChildren = app.project.rootItem.children;",
+        "        var importedItem = null;",
+        "        for (var i = rootChildren.numItems - 1; i >= 0; i--) {",
+        '            if (rootChildren[i].name.indexOf("BhashaSync_AutoCaptions_") !== -1) {',
+        "                importedItem = rootChildren[i];",
+        "                break;",
+        "            }",
+        "        }",
+        "",
+        "        if (importedItem && seq.createCaptionTrack) {",
+        "            seq.createCaptionTrack(importedItem, 0);",
+        '            alert("BhashaSync: Translated captions imported onto active sequence caption track!");',
+        "        } else {",
+        '            alert("BhashaSync: SRT imported into your Project Bin! Drag it onto your timeline to style.");',
+        "        }",
+        "    } else {",
+        '        alert("BhashaSync: SRT imported into Project Bin!");',
+        "    }",
+        "})();"
+      ].join("\n");
+      triggerFileDownload('BhashaSync_Premiere_Import.jsx', jsxScript);
+      showToast('Downloaded Premiere Pro ExtendScript (.jsx)! Run via File > Scripts in Premiere Pro.', 'success');
+    }
+
+    function downloadCEPManifest() {
+      const xmlLines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<ExtensionManifest Version="7.0" ExtensionBundleId="com.bhashasync.premiere" ExtensionBundleVersion="2.4.0"',
+        '  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+        '  <ExtensionList>',
+        '    <Extension Id="com.bhashasync.premiere.panel" Version="2.4.0" />',
+        '  </ExtensionList>',
+        '  <ExecutionEnvironment>',
+        '    <HostList>',
+        '      <Host Name="PPRO" Version="[14.0,99.9]" />',
+        '    </HostList>',
+        '    <LocaleList>',
+        '      <Locale Code="All" />',
+        '    </LocaleList>',
+        '    <RequiredRuntimeList>',
+        '      <RequiredRuntime Name="CSXS" Version="9.0" />',
+        '    </RequiredRuntimeList>',
+        '  </ExecutionEnvironment>',
+        '  <DispatchInfoList>',
+        '    <Extension Id="com.bhashasync.premiere.panel">',
+        '      <DispatchInfo>',
+        '        <Resources>',
+        '          <MainPath>./index.html</MainPath>',
+        '          <ScriptPath>./jsx/hostscript.jsx</ScriptPath>',
+        '        </Resources>',
+        '        <Lifecycle>',
+        '          <AutoVisible>true</AutoVisible>',
+        '        </Lifecycle>',
+        '        <UI>',
+        '          <Type>Panel</Type>',
+        '          <Menu>BhashaSync AI Captions</Menu>',
+        '          <Geometry>',
+        '            <Size>',
+        '              <Height>720</Height>',
+        '              <Width>420</Width>',
+        '            </Size>',
+        '          </Geometry>',
+        '        </UI>',
+        '      </DispatchInfo>',
+        '    </Extension>',
+        '  </DispatchInfoList>',
+        '</ExtensionManifest>'
+      ];
+      const xml = xmlLines.join("\n");
+      triggerFileDownload('manifest.xml', xml, 'application/xml;charset=utf-8');
+      showToast('Downloaded Adobe CEP manifest.xml!', 'success');
+    }
+
+    // =========================================================================
+    // MODAL CONTROLS
+    // =========================================================================
+    function openPluginModal() {
+      const modal = document.getElementById('pluginModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePluginModal() {
+      const modal = document.getElementById('pluginModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  </script>
+</body>
+</html>
